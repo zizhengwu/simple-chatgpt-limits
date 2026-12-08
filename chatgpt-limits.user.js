@@ -22,22 +22,32 @@
   style.textContent = `
     #chatgpt-limits {
       flex: 0 0 auto;
-      display: grid;
-      grid-template-columns: max-content 4ch max-content minmax(7ch, max-content);
-      column-gap: 4px;
-      margin-left: auto;
-      color: inherit;
-      font-size: 11px;
-      line-height: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      width: 46px;
+      color: var(--color-text-secondary, inherit);
+      text-align: center;
       font-variant-numeric: tabular-nums;
       text-decoration: none;
       white-space: nowrap;
-      pointer-events: none;
     }
-    #chatgpt-limits > .limits-percent { text-align: right; }
-    #chatgpt-limits > .limits-reset { text-align: center; }
-    #chatgpt-limits > .limits-label,
-    #chatgpt-limits > .limits-countdown { text-align: left; }
+    #chatgpt-limits > .limits-window {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    #chatgpt-limits .limits-percent {
+      font-size: 12px;
+      line-height: 13px;
+      font-weight: 600;
+    }
+    #chatgpt-limits .limits-sub {
+      font-size: 9px;
+      line-height: 11px;
+      font-weight: 400;
+      opacity: 0.65;
+    }
   `;
   document.head.append(style);
 
@@ -54,8 +64,8 @@
     const minutes = Math.floor(remaining / 60000);
     const hours = Math.floor(minutes / 60);
     const days = Math.floor(hours / 24);
-    if (days) return `${days}d${hours % 24 ? ` ${hours % 24}h` : ''}`;
-    if (hours) return `${hours}h${minutes % 60 ? ` ${minutes % 60}m` : ''}`;
+    if (days) return `${days}d${hours % 24 ? `${hours % 24}h` : ''}`;
+    if (hours) return `${hours}h${minutes % 60 ? `${minutes % 60}m` : ''}`;
     return `${minutes}m`;
   }
 
@@ -72,15 +82,16 @@
         ? new Date(window.reset_at * 1000) : null;
       const validReset = reset && Number.isFinite(reset.getTime());
       const time = validReset ? resetCountdown(reset, now) : '—';
-      for (const [name, text] of [
-        ['label', label], ['percent', left], ['reset', '↻'], ['countdown', time]
-      ]) {
-        const cell = document.createElement('span');
-        cell.className = `limits-${name}`;
-        if (name === 'reset') cell.setAttribute('aria-hidden', 'true');
-        cell.textContent = text;
-        badge.append(cell);
-      }
+      const group = document.createElement('div');
+      group.className = 'limits-window';
+      const percent = document.createElement('span');
+      percent.className = 'limits-percent';
+      percent.textContent = left;
+      const sub = document.createElement('span');
+      sub.className = 'limits-sub';
+      sub.textContent = `${label}·${time}`;
+      group.append(percent, sub);
+      badge.append(group);
       details.push(`${labels[i]}: ${left === '—' ? 'unavailable' : left + ' left'}; resets: ${validReset ? reset.toLocaleString() : 'unavailable'}`);
     });
     badge.setAttribute('aria-label', `ChatGPT remaining limits. ${details.join('. ')}.`);
@@ -88,13 +99,13 @@
   }
   render();
 
-  // Use the expanded sidebar's profile row, not the hidden compact button.
+  // Mount in the narrow navigation rail above the built-in usage meter and profile button.
   function mount() {
     if (badge.isConnected) return;
-    const profile = [...document.querySelectorAll('[aria-label="Open profile menu"]')]
-      .find(button => button.getBoundingClientRect().width > 150);
-    const row = profile?.nextElementSibling?.firstElementChild;
-    if (row) row.append(badge);
+    const anchor = [...document.querySelectorAll('[aria-label="Usage"], nav button:has([stroke*="usage-meter"]), [aria-label="Open profile menu"]')]
+      .find(button => button.getBoundingClientRect().width > 0);
+    const footer = anchor?.closest('nav')?.lastElementChild?.firstElementChild;
+    if (footer?.contains(anchor)) footer.prepend(badge);
   }
 
   let busy = false;
@@ -116,7 +127,7 @@
       if (!response.ok) throw new Error(`Limits: ${response.status}`);
       const data = await response.json();
       const windows = [data.rate_limit?.primary_window, data.rate_limit?.secondary_window];
-      badge.title = 'ChatGPT remaining limits (↻ time until reset)\n' + render(windows).join('\n');
+      badge.title = 'ChatGPT remaining limits\n' + render(windows).join('\n');
     } catch (error) {
       render();
       badge.title = `ChatGPT limits unavailable: ${error.message}. Retrying every minute.`;

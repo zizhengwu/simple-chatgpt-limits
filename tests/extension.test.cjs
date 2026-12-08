@@ -26,10 +26,22 @@ test('installed extension renders, refreshes, and recovers', async () => {
         assert.equal(route.request().headers().authorization, 'Bearer fixture-token');
         if (mode === 'error') return route.fulfill({ status: 503, body: 'Unavailable' });
         const now = Math.floor(Date.now() / 1000);
-        return route.fulfill({ json: { rate_limit: mode === 'missing' ? {} : {
-          primary_window: { used_percent: mode === 'short' ? 99 : 20, reset_at: now + (mode === 'short' ? 30 : 8130) },
-          secondary_window: { used_percent: mode === 'short' ? 100 : 35, reset_at: now + (mode === 'short' ? -1 : 273630) }
-        } } });
+        const windows = {
+          normal: {
+            primary_window: { used_percent: 20, reset_at: now + 8130 },
+            secondary_window: { used_percent: 35, reset_at: now + 273630 }
+          },
+          worst: {
+            primary_window: { used_percent: 0, reset_at: now + 17970 },
+            secondary_window: { used_percent: 0, reset_at: now + 86370 }
+          },
+          short: {
+            primary_window: { used_percent: 99, reset_at: now + 30 },
+            secondary_window: { used_percent: 100, reset_at: now - 1 }
+          },
+          missing: {}
+        };
+        return route.fulfill({ json: { rate_limit: windows[mode] } });
       }
       return route.fulfill({ contentType: 'text/html', body: fs.readFileSync(path.join(__dirname, 'sidebar.html'), 'utf8') });
     });
@@ -38,31 +50,55 @@ test('installed extension renders, refreshes, and recovers', async () => {
     const badge = page.locator('#chatgpt-limits');
     await page.waitForFunction(() => document.querySelector('#chatgpt-limits')?.textContent.includes('80%'));
     assert.equal(await badge.count(), 1);
-    assert.equal(await badge.locator('span').count(), 8);
-    const geometry = () => badge.locator('span').evaluateAll(cells => cells.map(cell => {
-      const { x, width } = cell.getBoundingClientRect();
-      return { x, width };
-    }));
-    const before = await geometry();
-    assert.deepEqual(before.slice(0, 4), before.slice(4));
+    assert.equal(await badge.locator('span').count(), 4);
+    assert.equal(await badge.locator('a, button, svg').count(), 0);
     assert.equal(await badge.getAttribute('href'), null);
-    await page.getByRole('button', { name: 'Open profile menu' }).evaluate(button => {
+
+    // Built-in usage meter and profile button stay visible and interactive below the badge.
+    const rail = page.locator('nav[aria-label="App navigation"]');
+    const usageButton = page.getByRole('button', { name: 'Usage' });
+    const profileButton = page.getByRole('button', { name: 'Open profile menu' });
+    const [railBox, badgeBox, usageBox, profileBox] = await Promise.all([
+      rail.boundingBox(),
+      badge.boundingBox(),
+      usageButton.boundingBox(),
+      profileButton.boundingBox()
+    ]);
+    assert.ok(badgeBox.x >= railBox.x && badgeBox.x + badgeBox.width <= railBox.x + railBox.width);
+    assert.ok(usageBox.width > 0 && usageBox.height > 0);
+    assert.ok(badgeBox.y + badgeBox.height <= usageBox.y);
+    assert.ok(usageBox.y + usageBox.height <= profileBox.y);
+    await usageButton.evaluate(button => {
       button.addEventListener('click', () => button.setAttribute('data-clicked', 'true'));
     });
-    const bounds = await badge.boundingBox();
-    await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
-    assert.equal(await page.getByRole('button', { name: 'Open profile menu' }).getAttribute('data-clicked'), 'true');
+    await usageButton.click();
+    assert.equal(await usageButton.getAttribute('data-clicked'), 'true');
     assert.equal(page.url(), 'https://chatgpt.com/');
     assert.ok(!(await badge.getAttribute('aria-label')).includes('fixture-token'));
+
+    const checkNoOverflow = () => badge.evaluate(el => {
+      const box = el.getBoundingClientRect();
+      return el.scrollWidth <= el.clientWidth + 0.5 &&
+        [...el.querySelectorAll('span')].every(span => {
+          const r = span.getBoundingClientRect();
+          return r.left >= box.left - 0.5 && r.right <= box.right + 0.5;
+        });
+    });
+    assert.equal(await checkNoOverflow(), true);
 
     const refresh = async next => {
       mode = next;
       await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     };
+    await refresh('worst');
+    await page.waitForFunction(() => document.querySelector('#chatgpt-limits')?.textContent.includes('w·23h59m'));
+    assert.ok((await badge.textContent()).includes('5h·4h59m'));
+    assert.ok((await badge.textContent()).includes('100%'));
+    assert.equal(await checkNoOverflow(), true);
     await refresh('short');
-    await page.waitForFunction(() => document.querySelector('#chatgpt-limits')?.textContent.includes('<1m'));
-    assert.ok((await badge.textContent()).includes('now'));
-    assert.deepEqual(await geometry(), before);
+    await page.waitForFunction(() => document.querySelector('#chatgpt-limits')?.textContent.includes('5h·<1m'));
+    assert.ok((await badge.textContent()).includes('w·now'));
+    assert.equal(await checkNoOverflow(), true);
     await refresh('missing');
     await page.waitForFunction(() => document.querySelectorAll('#chatgpt-limits .limits-percent')[0]?.textContent === '—');
     await refresh('error');
@@ -72,6 +108,14 @@ test('installed extension renders, refreshes, and recovers', async () => {
     await refresh('normal');
     await page.waitForFunction(() => document.querySelector('#chatgpt-limits')?.textContent.includes('80%'));
     await badge.evaluate(el => el.remove());
+    await page.waitForFunction(() => !!document.querySelector('#chatgpt-limits'), null, { timeout: 5000 });
+    assert.equal(await badge.count(), 1);
+
+    // Still mounts above the profile button if the built-in usage button is absent.
+    await page.evaluate(() => {
+      document.querySelector('#chatgpt-limits')?.remove();
+      document.querySelector('button[aria-label="Usage"]')?.remove();
+    });
     await page.waitForFunction(() => !!document.querySelector('#chatgpt-limits'), null, { timeout: 5000 });
     assert.equal(await badge.count(), 1);
 
