@@ -8,9 +8,9 @@
 
 See your remaining ChatGPT limits at a glance, with no floating panel or setup needed.
 
-Shows the 5-hour and weekly limits and their reset countdowns. Clicking the limits area opens the normal ChatGPT profile menu. Limits refresh every minute while the tab is visible.
+Shows the 5-hour and weekly limits and their reset countdowns as plain text above ChatGPT's built-in usage meter and profile button. Limits refresh every minute while the tab is visible.
 
-After installing, reload ChatGPT and expand the sidebar. You'll need a signed-in ChatGPT account. A dash means the data is unavailable.
+After installing, reload ChatGPT. You'll need a signed-in ChatGPT account. A dash means the data is unavailable.
 
 Uses your ChatGPT session to fetch limits from ChatGPT. No analytics, ads, or data sent to the developer. Does not read your conversations.
 
@@ -19,7 +19,7 @@ Independent extension, not affiliated with OpenAI. Changes to ChatGPT may tempor
 ## Privacy fields
 
 - **Single purpose:** Show remaining ChatGPT limits and reset countdowns without a floating panel or configuration.
-- **Site access:** `https://chatgpt.com/*` is needed to find the profile row and fetch session and limit data.
+- **Site access:** `https://chatgpt.com/*` is needed to find the navigation rail and fetch session and limit data.
 - **Remote code:** None. All code is bundled.
 - **Data handled:** Authentication information (session token), website content (limits), and account details included in the session response. Only the token and limit values are used, in memory. Requests go only to ChatGPT.
 - **Data use:** No selling, unrelated use, or use for credit or lending decisions.
@@ -37,4 +37,4 @@ Publish the privacy file before submitting. Match the dashboard disclosures to t
 
 ## Reviewer instructions
 
-Sign in to ChatGPT with an account that has ChatGPT limits, reload, and expand the sidebar. Check the limits at the bottom of the sidebar and confirm that clicking the limits area opens the normal profile menu. Unavailable data appears as dashes.
+Sign in to ChatGPT with an account that has ChatGPT limits and reload. Check the limits at the bottom of the left navigation rail above the built-in usage meter and profile button. Unavailable data appears as dashes.

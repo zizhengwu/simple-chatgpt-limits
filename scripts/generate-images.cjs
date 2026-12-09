@@ -40,21 +40,100 @@ const root = path.resolve(__dirname, '..');
         points.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
         ctx.stroke();
       }
+      function roundedRect(ctx, x, y, w, h, r, stroke, lineWidth = 2) {
+        ctx.save();
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = lineWidth;
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, r);
+        ctx.stroke();
+        ctx.restore();
+      }
+      // Source capture is 3000x1980 (1000x660 at 3x DPR).
+      // Full sidebar (52px rail + 288px panel), cropped cleanly above clipped bottom text: (0, 0, 1020, 1962)
+      // Limits badge in the narrow rail: (6, 1518, 144, 186)
       make('store/screenshot-1280x800.png', 1280, 800, ctx => {
-        // Keep the complete sidebar: the zoom is visibly tied to its bottom corner.
-        ctx.drawImage(image, 0, 0, 475, 933, 32, 32, 375, 736);
-        text(ctx, 'Simple ChatGPT Limits', 480, 205, 48, true);
-        text(ctx, 'Remaining limits and reset times.', 480, 265, 24, false, '#606060');
-        connector(ctx, [[385, 722], [442, 722], [442, 522], [480, 522]]);
-        ctx.drawImage(image, 16, 820, 438, 104, 480, 435, 728, 173);
+        // Place the full sidebar on the right so the left-edge rail faces the callout cleanly.
+        const sx = 860, sy = 32, sw = 383, sh = 736;
+        const scale = sh / 1962;
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(sx, sy, sw, sh, 10);
+        ctx.clip();
+        ctx.drawImage(image, 0, 0, 1020, 1962, sx, sy, sw, sh);
+        ctx.restore();
+        roundedRect(ctx, sx + 0.5, sy + 0.5, sw - 1, sh - 1, 10, '#e5e7eb', 1);
+
+        // Highlight the limits block on the rail.
+        const bx = sx + 6 * scale;
+        const by = sy + 1518 * scale;
+        const bw = 144 * scale;
+        const bh = 186 * scale;
+        roundedRect(ctx, bx, by, bw, bh, 5, '#ef4444', 2);
+
+        text(ctx, 'Simple ChatGPT Limits', 72, 200, 48, true);
+        text(ctx, 'Remaining limits and reset times.', 72, 256, 24, false, '#606060');
+
+        // Zoomed view of the bottom rail (limits block + built-in usage meter + profile avatar).
+        const zx = 508, zy = 296, zw = 152, zh = 450;
+        const zScale = zh / 462;
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(zx, zy, zw, zh, 12);
+        ctx.clip();
+        ctx.drawImage(image, 0, 1500, 156, 462, zx, zy, zw, zh);
+        ctx.restore();
+        roundedRect(ctx, zx + 0.5, zy + 0.5, zw - 1, zh - 1, 12, '#e5e7eb', 1);
+
+        const zbx = zx + 6 * zScale;
+        const zby = zy + (1518 - 1500) * zScale;
+        const zbw = 144 * zScale;
+        const zbh = 186 * zScale;
+        roundedRect(ctx, zbx, zby, zbw, zbh, 8, '#ef4444', 3);
+
+        connector(ctx, [
+          [bx - 2, by + bh / 2],
+          [760, by + bh / 2],
+          [760, zby + zbh / 2],
+          [zx + zw + 4, zby + zbh / 2]
+        ]);
       });
       make('store/promo-440x280.png', 440, 280, ctx => {
-        ctx.drawImage(image, 0, 0, 475, 933, 8, 8, 134, 264);
-        text(ctx, 'Simple ChatGPT', 160, 50, 26, true);
-        text(ctx, 'Limits', 160, 83, 26, true);
-        text(ctx, 'Limits · Reset times', 160, 117, 15, false, '#606060');
-        connector(ctx, [[135, 255], [151, 255], [151, 194], [162, 194]]);
-        ctx.drawImage(image, 238, 829, 211, 89, 162, 144, 260, 110);
+        const sx = 297, sy = 8, sw = 135, sh = 264;
+        const scale = sh / 1962;
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(sx, sy, sw, sh, 6);
+        ctx.clip();
+        ctx.drawImage(image, 0, 0, 1020, 1962, sx, sy, sw, sh);
+        ctx.restore();
+        roundedRect(ctx, sx + 0.5, sy + 0.5, sw - 1, sh - 1, 6, '#e5e7eb', 1);
+
+        const bx = sx + 6 * scale;
+        const by = sy + 1518 * scale;
+        const bw = 144 * scale;
+        const bh = 186 * scale;
+        roundedRect(ctx, bx, by, bw, bh, 3, '#ef4444', 1.5);
+
+        text(ctx, 'Simple ChatGPT', 18, 48, 26, true);
+        text(ctx, 'Limits', 18, 78, 26, true);
+        text(ctx, 'Limits · Reset times', 18, 106, 15, false, '#606060');
+
+        const zx = 114, zy = 124, zw = 112, zh = 144;
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(zx, zy, zw, zh, 8);
+        ctx.clip();
+        ctx.drawImage(image, 6, 1518, 144, 186, zx, zy, zw, zh);
+        ctx.restore();
+        roundedRect(ctx, zx, zy, zw, zh, 8, '#ef4444', 2.5);
+
+        connector(ctx, [
+          [bx - 2, by + bh / 2],
+          [262, by + bh / 2],
+          [262, zy + zh / 2],
+          [zx + zw + 3, zy + zh / 2]
+        ]);
       });
       for (const size of [16, 32, 48, 128]) {
         make(`icons/icon-${size}.png`, size, size, ctx => {
