@@ -11,17 +11,28 @@
   h1 { font-size: 52px; line-height: 1.1; letter-spacing: -2px; margin: 24px 0; }
   .intro { font-size: 21px; color: #536662; max-width: 630px; }
   .demo { margin-top: 48px; display: flex; align-items: center; gap: 68px; }
-  .sidebar { display: flex; width: 312px; height: 380px; flex-shrink: 0; background: #fff; border: 1px solid #d8e4df; border-radius: 16px; overflow: hidden; box-shadow: 0 16px 40px #173c2d0c; }
-  nav[aria-label="App navigation"] { width: 52px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; padding: 8px 0; background: #fcfcfc; border-right: 1px solid #ececec; }
+  aside { display: flex; flex-shrink: 0; height: 380px; background: #fff; border: 1px solid #d8e4df; border-radius: 16px; overflow: hidden; box-shadow: 0 16px 40px #173c2d0c; }
+  nav[data-app-navigation-rail="true"] { width: 52px; flex-shrink: 0; display: none; flex-direction: column; align-items: center; padding: 8px 0; background: #fcfcfc; }
   .rail-top { flex: 1; display: flex; flex-direction: column; gap: 10px; align-items: center; color: #8f8f8f; font-size: 12px; }
-  .rail-footer { position: relative; flex-shrink: 0; width: 36px; }
+  .rail-footer { position: relative; flex-shrink: 0; width: 52px; }
   .rail-stack { display: flex; flex-direction: column; align-items: center; gap: 8px; }
-  .usage-wrap { display: flex; flex-direction: column; align-items: center; gap: 8px; }
-  .profile-wrap { display: flex; width: 100%; justify-content: center; }
-  .rail-stack button { width: 36px; height: 36px; padding: 0; border: 0; border-radius: 10px; background: transparent; display: grid; place-items: center; cursor: pointer; color: #8f8f8f; }
-  .avatar { display: grid; place-items: center; background: #9b3324; color: #fff; width: 24px; height: 24px; border-radius: 50%; font-size: 10px; }
-  .nav { flex: 1; padding: 16px 14px; color: #536662; font-size: 14px; }
-  .nav p { margin: 9px 0; }
+  .expanded { width: 260px; display: flex; flex-direction: column; }
+  aside[data-collapsed="true"] nav[data-app-navigation-rail="true"] { display: flex; }
+  aside[data-collapsed="true"] .expanded { display: none; }
+  .history { flex: 1; padding: 16px 14px; color: #536662; font-size: 14px; }
+  .history p { margin: 9px 0; }
+  .footer-outer { container-type: inline-size; width: 100%; flex-shrink: 0; }
+  .footer-inner { display: flex; align-items: center; gap: 8px; padding: 6px 8px; min-height: 64px; }
+  .profile-cell { flex: 1; min-width: 0; position: relative; padding: 6px 8px; border-radius: 12px; }
+  .profile-cell > button { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; cursor: pointer; }
+  .profile-content { position: relative; pointer-events: none; }
+  .profile-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .profile-text { flex: 1; min-width: 0; font-size: 14px; line-height: 1.3; }
+  .profile-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .plan { color: #6b7370; font-size: 12px; }
+  .usage-wrap { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+  .icon-btn { width: 36px; height: 36px; padding: 0; border: 0; border-radius: 10px; background: transparent; display: grid; place-items: center; cursor: pointer; color: #8f8f8f; }
+  .avatar { display: grid; place-items: center; background: #9b3324; color: #fff; width: 24px; height: 24px; border-radius: 50%; font-size: 10px; flex-shrink: 0; }
   .notes { font-size: 18px; line-height: 2; }
   .notes strong { color: #0f766e; }
   .caption { margin-top: 46px; color: #72817c; font-size: 13px; }
@@ -31,27 +42,46 @@
   <h1>Your limits, at a glance.</h1>
   <p class="intro">See your remaining ChatGPT limits at a glance, with no floating panel or setup needed.</p>
   <div class="demo">
-    <div class="sidebar">
-      <nav aria-label="App navigation">
+    <aside>
+      <nav aria-label="Show sidebar" data-app-navigation-rail="true">
         <div class="rail-top"><span>H</span><span>S</span></div>
         <div class="rail-footer">
           <div class="rail-stack">
+            <button type="button" class="icon-btn" aria-label="Usage" aria-description="5-hour usage: 80% left. Weekly usage: 65% left">
+              <svg width="24" height="24" viewBox="2.5 2.5 27 27" fill="none" stroke-width="2" aria-hidden="true">
+                <path d="M6.4244 7.9652 A12.5 12.5 0 0 1 25.5756 7.9652" stroke="var(--color-usage-meter-track)" stroke-linecap="round"></path>
+                <path d="M3.6899 13.8294 A12.5 12.5 0 1 0 28.3101 13.8294" stroke="var(--color-usage-meter-track)" stroke-linecap="round"></path>
+              </svg>
+            </button>
+            <button type="button" class="icon-btn" aria-label="Open profile menu"><span class="avatar">A</span></button>
+          </div>
+        </div>
+      </nav>
+      <div class="expanded">
+        <nav aria-label="Chat history" class="history"><p>New chat</p><p>Recents</p><p>Projects</p></nav>
+        <div class="footer-outer">
+          <div class="footer-inner">
+            <div class="profile-cell">
+              <button type="button" aria-label="Open profile menu"></button>
+              <div class="profile-content">
+                <div class="profile-row">
+                  <span class="avatar">A</span>
+                  <div class="profile-text"><div class="profile-name">Alex</div><div class="plan">Plus</div></div>
+                </div>
+              </div>
+            </div>
             <div class="usage-wrap">
-              <button type="button" aria-label="Usage" aria-description="5-hour usage: 80% left. Weekly usage: 65% left">
+              <button type="button" class="icon-btn" aria-label="Usage" aria-description="5-hour usage: 80% left. Weekly usage: 65% left">
                 <svg width="24" height="24" viewBox="2.5 2.5 27 27" fill="none" stroke-width="2" aria-hidden="true">
                   <path d="M6.4244 7.9652 A12.5 12.5 0 0 1 25.5756 7.9652" stroke="var(--color-usage-meter-track)" stroke-linecap="round"></path>
                   <path d="M3.6899 13.8294 A12.5 12.5 0 1 0 28.3101 13.8294" stroke="var(--color-usage-meter-track)" stroke-linecap="round"></path>
                 </svg>
               </button>
             </div>
-            <div class="profile-wrap">
-              <button type="button" aria-label="Open profile menu"><span class="avatar">A</span></button>
-            </div>
           </div>
         </div>
-      </nav>
-      <div class="nav"><p>New chat</p><p>Recents</p><p>Projects</p></div>
-    </div>
+      </div>
+    </aside>
     <div class="notes"><strong>5h</strong> &nbsp; 5-hour limit remaining &amp; reset countdown<br><strong>w</strong> &nbsp; Weekly limit remaining &amp; reset countdown</div>
   </div>
   <p class="caption">Example limit data. Independent extension; not affiliated with OpenAI.</p>

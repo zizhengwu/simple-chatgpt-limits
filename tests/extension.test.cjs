@@ -50,24 +50,25 @@ test('installed extension renders, refreshes, and recovers', async () => {
     const badge = page.locator('#chatgpt-limits');
     await page.waitForFunction(() => document.querySelector('#chatgpt-limits')?.textContent.includes('80%'));
     assert.equal(await badge.count(), 1);
-    assert.equal(await badge.locator('span').count(), 4);
+    assert.equal(await badge.locator('span').count(), 6);
     assert.equal(await badge.locator('a, button, svg').count(), 0);
     assert.equal(await badge.getAttribute('href'), null);
+    assert.equal(await badge.getAttribute('data-layout'), 'horizontal');
+    assert.equal(await badge.evaluate(el => getComputedStyle(el).flexDirection), 'row');
 
-    // Built-in usage meter and profile button stay visible and interactive below the badge.
-    const rail = page.locator('nav[aria-label="App navigation"]');
-    const usageButton = page.getByRole('button', { name: 'Usage' });
-    const profileButton = page.getByRole('button', { name: 'Open profile menu' });
-    const [railBox, badgeBox, usageBox, profileBox] = await Promise.all([
-      rail.boundingBox(),
+    // Expanded 260px footer: badge sits inline to the left of the built-in Usage button.
+    const expanded = page.locator('.expanded');
+    const usageButton = expanded.getByRole('button', { name: 'Usage' });
+    const profileButton = expanded.getByRole('button', { name: 'Open profile menu' });
+    const [expBox, badgeBox, usageBox, profileBox] = await Promise.all([
+      expanded.boundingBox(),
       badge.boundingBox(),
       usageButton.boundingBox(),
       profileButton.boundingBox()
     ]);
-    assert.ok(badgeBox.x >= railBox.x && badgeBox.x + badgeBox.width <= railBox.x + railBox.width);
+    assert.ok(badgeBox.x >= expBox.x && badgeBox.x + badgeBox.width <= usageBox.x + 0.5);
     assert.ok(usageBox.width > 0 && usageBox.height > 0);
-    assert.ok(badgeBox.y + badgeBox.height <= usageBox.y);
-    assert.ok(usageBox.y + usageBox.height <= profileBox.y);
+    assert.ok(profileBox.width > 0 && profileBox.height > 0);
     await usageButton.evaluate(button => {
       button.addEventListener('click', () => button.setAttribute('data-clicked', 'true'));
     });
@@ -91,13 +92,39 @@ test('installed extension renders, refreshes, and recovers', async () => {
       await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     };
     await refresh('worst');
-    await page.waitForFunction(() => document.querySelector('#chatgpt-limits')?.textContent.includes('w·23h59m'));
-    assert.ok((await badge.textContent()).includes('5h·4h59m'));
+    await page.waitForFunction(() => document.querySelector('#chatgpt-limits')?.textContent.includes('23h59m'));
+    assert.ok((await badge.textContent()).includes('4h59m'));
     assert.ok((await badge.textContent()).includes('100%'));
     assert.equal(await checkNoOverflow(), true);
+
+    // Narrowing the expanded sidebar below 210px flips 5h/w vertical via container query.
+    await page.evaluate(() => { document.querySelector('.expanded').style.width = '200px'; });
+    assert.equal(await badge.evaluate(el => getComputedStyle(el).flexDirection), 'column');
+    await page.evaluate(() => { document.querySelector('.expanded').style.width = ''; });
+    assert.equal(await badge.evaluate(el => getComputedStyle(el).flexDirection), 'row');
+
+    // Collapsing to the 52px rail moves the badge above the rail Usage button vertically.
+    await page.evaluate(() => document.querySelector('aside').setAttribute('data-collapsed', 'true'));
+    await page.waitForFunction(() => document.querySelector('#chatgpt-limits')?.dataset.layout === 'vertical', null, { timeout: 5000 });
+    assert.equal(await badge.evaluate(el => getComputedStyle(el).flexDirection), 'column');
+    const rail = page.locator('nav[data-app-navigation-rail="true"]');
+    const railUsage = rail.getByRole('button', { name: 'Usage' });
+    const [railBox, railBadgeBox, railUsageBox] = await Promise.all([
+      rail.boundingBox(),
+      badge.boundingBox(),
+      railUsage.boundingBox()
+    ]);
+    assert.ok(railBadgeBox.x >= railBox.x && railBadgeBox.x + railBadgeBox.width <= railBox.x + railBox.width);
+    assert.ok(railBadgeBox.y + railBadgeBox.height <= railUsageBox.y + 0.5);
+    assert.equal(await checkNoOverflow(), true);
+
+    // Re-expanding returns it horizontally beside the expanded Usage button.
+    await page.evaluate(() => document.querySelector('aside').removeAttribute('data-collapsed'));
+    await page.waitForFunction(() => document.querySelector('#chatgpt-limits')?.dataset.layout === 'horizontal', null, { timeout: 5000 });
+
     await refresh('short');
-    await page.waitForFunction(() => document.querySelector('#chatgpt-limits')?.textContent.includes('5h·<1m'));
-    assert.ok((await badge.textContent()).includes('w·now'));
+    await page.waitForFunction(() => document.querySelector('#chatgpt-limits')?.textContent.includes('<1m'));
+    assert.ok((await badge.textContent()).includes('now'));
     assert.equal(await checkNoOverflow(), true);
     await refresh('missing');
     await page.waitForFunction(() => document.querySelectorAll('#chatgpt-limits .limits-percent')[0]?.textContent === '—');
@@ -111,10 +138,10 @@ test('installed extension renders, refreshes, and recovers', async () => {
     await page.waitForFunction(() => !!document.querySelector('#chatgpt-limits'), null, { timeout: 5000 });
     assert.equal(await badge.count(), 1);
 
-    // Still mounts above the profile button if the built-in usage button is absent.
+    // Still mounts in the profile row if the built-in Usage button is absent.
     await page.evaluate(() => {
       document.querySelector('#chatgpt-limits')?.remove();
-      document.querySelector('button[aria-label="Usage"]')?.remove();
+      document.querySelectorAll('button[aria-label="Usage"]').forEach(b => b.remove());
     });
     await page.waitForFunction(() => !!document.querySelector('#chatgpt-limits'), null, { timeout: 5000 });
     assert.equal(await badge.count(), 1);

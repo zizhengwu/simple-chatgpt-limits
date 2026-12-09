@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Simple ChatGPT Limits
 // @namespace    https://github.com/zizhengwu/simple-chatgpt-limits
-// @version      2.0.0
+// @version      2.1.0
 // @description  See your remaining ChatGPT limits at a glance, with no floating panel or setup needed.
 // @author       zizhengwu
 // @homepageURL  https://github.com/zizhengwu/simple-chatgpt-limits
@@ -23,30 +23,49 @@
     #chatgpt-limits {
       flex: 0 0 auto;
       display: flex;
-      flex-direction: column;
+      align-items: center;
       gap: 6px;
-      width: 46px;
+      margin-left: auto;
+      padding-right: 2px;
       color: var(--color-text-secondary, inherit);
       text-align: center;
       font-variant-numeric: tabular-nums;
       text-decoration: none;
       white-space: nowrap;
     }
+    #chatgpt-limits[data-layout="vertical"] {
+      flex-direction: column;
+      gap: 6px;
+      width: 46px;
+      margin-left: 0;
+      padding-right: 0;
+    }
+    @container (max-width: 210px) {
+      #chatgpt-limits {
+        flex-direction: column;
+        gap: 3px;
+        padding-right: 0;
+      }
+    }
     #chatgpt-limits > .limits-window {
       display: flex;
       flex-direction: column;
       align-items: center;
     }
+    #chatgpt-limits .limits-label {
+      font-size: 8px;
+      line-height: 9px;
+      opacity: 0.58;
+    }
     #chatgpt-limits .limits-percent {
-      font-size: 12px;
+      font-size: 11.5px;
       line-height: 13px;
       font-weight: 600;
     }
-    #chatgpt-limits .limits-sub {
-      font-size: 9px;
-      line-height: 11px;
-      font-weight: 400;
-      opacity: 0.65;
+    #chatgpt-limits .limits-time {
+      font-size: 8.5px;
+      line-height: 10px;
+      opacity: 0.62;
     }
   `;
   document.head.append(style);
@@ -84,13 +103,12 @@
       const time = validReset ? resetCountdown(reset, now) : '—';
       const group = document.createElement('div');
       group.className = 'limits-window';
-      const percent = document.createElement('span');
-      percent.className = 'limits-percent';
-      percent.textContent = left;
-      const sub = document.createElement('span');
-      sub.className = 'limits-sub';
-      sub.textContent = `${label}·${time}`;
-      group.append(percent, sub);
+      for (const [name, text] of [['label', label], ['percent', left], ['time', time]]) {
+        const cell = document.createElement('span');
+        cell.className = `limits-${name}`;
+        cell.textContent = text;
+        group.append(cell);
+      }
       badge.append(group);
       details.push(`${labels[i]}: ${left === '—' ? 'unavailable' : left + ' left'}; resets: ${validReset ? reset.toLocaleString() : 'unavailable'}`);
     });
@@ -99,13 +117,36 @@
   }
   render();
 
-  // Mount in the narrow navigation rail above the built-in usage meter and profile button.
+  // Mount inline beside the built-in usage meter when wide, or vertically above it in the narrow rail.
+  function findTarget() {
+    const visible = el => el.getBoundingClientRect().width > 0;
+    const usage = [...document.querySelectorAll('[aria-label="Usage"], button:has([stroke*="usage-meter"])')].find(visible);
+    if (usage) {
+      const rail = usage.closest('nav');
+      if (rail && rail.getBoundingClientRect().width < 120) {
+        const footer = rail.lastElementChild?.firstElementChild;
+        if (footer?.contains(usage)) return { parent: footer, rail: true, prepend: true };
+      }
+      if (usage.parentElement) return { parent: usage.parentElement, rail: false, prepend: true };
+    }
+    const profile = [...document.querySelectorAll('[aria-label="Open profile menu"]')].find(visible);
+    if (!profile) return null;
+    const rail = profile.closest('nav');
+    if (rail && rail.getBoundingClientRect().width < 120) {
+      const footer = rail.lastElementChild?.firstElementChild;
+      if (footer?.contains(profile)) return { parent: footer, rail: true, prepend: true };
+    }
+    const row = profile.nextElementSibling?.firstElementChild;
+    return row ? { parent: row, rail: false, prepend: false } : null;
+  }
+
   function mount() {
-    if (badge.isConnected) return;
-    const anchor = [...document.querySelectorAll('[aria-label="Usage"], nav button:has([stroke*="usage-meter"]), [aria-label="Open profile menu"]')]
-      .find(button => button.getBoundingClientRect().width > 0);
-    const footer = anchor?.closest('nav')?.lastElementChild?.firstElementChild;
-    if (footer?.contains(anchor)) footer.prepend(badge);
+    const target = findTarget();
+    if (!target) return;
+    badge.dataset.layout = target.rail ? 'vertical' : 'horizontal';
+    if (badge.parentElement !== target.parent) {
+      target.parent[target.prepend ? 'prepend' : 'append'](badge);
+    }
   }
 
   let busy = false;
@@ -139,7 +180,7 @@
   mount();
   refresh();
   // Reattach after sidebar navigation or collapse/expand without observing every DOM change.
-  setInterval(mount, 2000);
+  setInterval(mount, 1000);
   setInterval(refresh, 60000);
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) { mount(); refresh(); }
